@@ -1,6 +1,44 @@
 import db from "../../../utils/db";
 import SepayPayment from "../../../models/SepayPayment";
 
+// Thông tin tài khoản nhận tiền (CẬP NHẬT THEO THÔNG TIN THẬT CỦA BẠN)
+// Danh sách Bank ID theo chuẩn VietQR.io:
+// VCB: Vietcombank, BIDV: BIDV, ACB: ACB, TCB: Techcombank,
+// VTB: VietinBank, SCB: Sacombank, TPB: TPBank, etc.
+const BANK_INFO = {
+  bankId: "TPB", // TPBank - đúng code từ VietQR.io API
+  accountNumber: "03924302701", // 🔴 THAY BẰNG số tài khoản thật của bạn (loại bỏ dấu cách)
+  accountName: "NGO QUANG TRUONG", // 🔴 THAY BẰNG tên tài khoản thật
+  description: "Thanh toan don hang Eco Bac Giang"
+};
+
+// Function tạo VietQR theo chuẩn chính xác của VietQR.io
+function createVietQR(paymentCode, amount) {
+  // Lấy thông tin ngân hàng từ BANK_INFO
+  const bankId = BANK_INFO.bankId;
+  const accountNo = BANK_INFO.accountNumber;
+  const accountName = BANK_INFO.accountName;
+  const description = BANK_INFO.description;
+
+  // Format chuẩn của VietQR.io:
+  // https://img.vietqr.io/image/<BANK_ID>-<ACCOUNT_NO>-<TEMPLATE>.png?amount=<AMOUNT>&addInfo=<DESCRIPTION>&accountName=<ACCOUNT_NAME>
+
+  // Đảm bảo amount là số nguyên
+  const cleanAmount = Math.round(amount);
+
+  // Tạo QR URL theo chuẩn VietQR.io chính xác
+  const qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=${cleanAmount}&addInfo=${encodeURIComponent(description)}&accountName=${encodeURIComponent(accountName)}`;
+
+  console.log("=== VIETQR CREATION ===");
+  console.log(`Bank ID: ${bankId}`);
+  console.log(`Account: ${accountNo}`);
+  console.log(`Amount: ${cleanAmount}`);
+  console.log(`QR URL: ${qrUrl}`);
+  console.log("=======================");
+
+  return qrUrl;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -9,7 +47,7 @@ export default async function handler(req, res) {
   try {
     await db.connectDb();
 
-    const { amount, userId } = req.body;
+    const { amount, userId, orderInfo } = req.body;
 
     // Validation
     if (!amount || amount <= 0) {
@@ -20,81 +58,49 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Thiếu thông tin người dùng" });
     }
 
-    if (!process.env.SEPAY_API_KEY) {
-      return res.status(500).json({ error: "Cấu hình Sepay chưa hoàn tất" });
-    }
-
     // Tạo payment code unique
     const paymentCode = `ECOBG-${userId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-    // Xác định callback URL dựa trên môi trường
-    const baseUrl = process.env.NEXTAUTH_URL || 
-                   (process.env.NODE_ENV === 'production' 
-                     ? 'https://ecobacgiang.vn' 
-                     : 'http://localhost:3000');
-    
-    const callbackUrl = `${baseUrl}/api/sepay-callback`;
+    // Tạo QR URL
+    const qrUrl = createVietQR(paymentCode, amount);
 
-    console.log('Creating Sepay payment with callback URL:', callbackUrl);
-
-    // Tạo phiếu thanh toán trên Sepay
-    const sepayResponse = await fetch("https://api.sepay.vn/api/payment", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": process.env.SEPAY_API_KEY,
-      },
-      body: JSON.stringify({
-        amount: Math.round(amount), // Đảm bảo số nguyên
-        paymentCode,
-        callbackUrl: callbackUrl,
-        description: `Thanh toán đơn hàng Eco Bắc Giang - ${paymentCode}`,
-        customerName: "Khách hàng Eco Bắc Giang",
-        customerEmail: "customer@ecobacgiang.vn",
-      }),
-    });
-
-    if (!sepayResponse.ok) {
-      const errorData = await sepayResponse.text();
-      console.error("Sepay API Error:", errorData);
-      return res.status(500).json({ 
-        error: "Không thể tạo phiếu thanh toán Sepay",
-        details: errorData 
-      });
-    }
-
-    const sepayData = await sepayResponse.json();
-
-    if (!sepayData.qrUrl) {
-      return res.status(500).json({ 
-        error: "Sepay không trả về mã QR",
-        response: sepayData 
-      });
-    }
-
-    // Lưu thông tin thanh toán vào database
-    await SepayPayment.create({ 
-      paymentCode, 
-      status: "pending", 
-      amount: Math.round(amount), 
+    // Lưu payment vào database
+    const payment = new SepayPayment({
+      paymentCode,
+      amount: Math.round(amount),
       userId,
-      sepayData: sepayData // Lưu thêm response từ Sepay nếu cần
+      sepayData: {
+        bankInfo: BANK_INFO,
+        qrUrl,
+        orderInfo: orderInfo || {}
+      }
     });
 
-    return res.status(200).json({
+    await payment.save();
+
+    console.log("=== PAYMENT CREATED ===");
+    console.log(`Payment Code: ${paymentCode}`);
+    console.log(`Amount: ${amount}`);
+    console.log(`QR URL: ${qrUrl}`);
+    console.log(`Expires At: ${payment.expiresAt}`);
+    console.log("=======================");
+
+    // Response
+    res.status(200).json({
       success: true,
       paymentCode,
-      qrUrl: sepayData.qrUrl,
-      payUrl: sepayData.payUrl || null,
+      qrUrl,
       amount: Math.round(amount),
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 phút
+      expiresAt: payment.expiresAt,
+      bankInfo: BANK_INFO,
+      message: "Payment created successfully"
     });
 
   } catch (error) {
     console.error("Create Sepay Payment Error:", error);
-    return res.status(500).json({ 
-      error: "Lỗi server khi tạo thanh toán",
-      message: error.message 
+    res.status(500).json({
+      error: "Internal server error",
+      message: error.message
     });
   }
 }
