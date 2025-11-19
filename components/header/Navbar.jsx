@@ -208,33 +208,36 @@ const Navbar = () => {
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-green-600 transition-all duration-300 group-hover:w-full"></span>
               </p>
               {aboutDropdownOpen && (
-                <ul className="absolute top-10 left-0 bg-white rounded-xl shadow-2xl z-[10000] w-72 border border-gray-100 overflow-hidden">
-                  <li className="hover:bg-green-50 transition-colors duration-200">
-                    <Link href="/gioi-thieu-ecobacgiang" className="block px-6 py-3 text-gray-700 hover:text-green-600">
-                      Giới thiệu
-                    </Link>
-                  </li>
-                  <li className="hover:bg-green-50 transition-colors duration-200">
-                    <Link href="/tam-nhin-su-menh" className="block px-6 py-3 text-gray-700 hover:text-green-600">
-                      Tầm nhìn, Sứ mạng
-                    </Link>
-                  </li>
-                  <li className="hover:bg-green-50 transition-colors duration-200">
-                    <Link href="/y-nghia-logo-ecobacgiang" className="block px-6 py-3 text-gray-700 hover:text-green-600">
-                      Ý nghĩa Logo
-                    </Link>
-                  </li>
-                  <li className="hover:bg-green-50 transition-colors duration-200">
-                    <Link href="/doi-ngu" className="block px-6 py-3 text-gray-700 hover:text-green-600">
-                      Đội ngũ
-                    </Link>
-                  </li>
-                  <li className="hover:bg-green-50 transition-colors duration-200">
-                    <Link href="/giai-thuong-va-chung-nhan" className="block px-6 py-3 text-gray-700 hover:text-green-600">
-                      Giải thưởng & Chứng nhận
-                    </Link>
-                  </li>
-                </ul>
+                <React.Fragment>
+                  <div className="absolute top-full left-0 w-full h-2"></div>
+                  <ul className="absolute top-full left-0 mt-2 bg-white rounded-xl shadow-2xl z-[10000] w-72 border border-gray-100 overflow-hidden pt-3">
+                    <li className="hover:bg-green-50 transition-colors duration-200">
+                      <Link href="/gioi-thieu-ecobacgiang" className="block px-6 py-3 text-gray-700 hover:text-green-600">
+                        Giới thiệu
+                      </Link>
+                    </li>
+                    <li className="hover:bg-green-50 transition-colors duration-200">
+                      <Link href="/tam-nhin-su-menh" className="block px-6 py-3 text-gray-700 hover:text-green-600">
+                        Tầm nhìn, Sứ mạng
+                      </Link>
+                    </li>
+                    <li className="hover:bg-green-50 transition-colors duration-200">
+                      <Link href="/y-nghia-logo-ecobacgiang" className="block px-6 py-3 text-gray-700 hover:text-green-600">
+                        Ý nghĩa Logo
+                      </Link>
+                    </li>
+                    <li className="hover:bg-green-50 transition-colors duration-200">
+                      <Link href="/doi-ngu" className="block px-6 py-3 text-gray-700 hover:text-green-600">
+                        Đội ngũ
+                      </Link>
+                    </li>
+                    <li className="hover:bg-green-50 transition-colors duration-200">
+                      <Link href="/giai-thuong-va-chung-nhan" className="block px-6 py-3 text-gray-700 hover:text-green-600">
+                        Giải thưởng & Chứng nhận
+                      </Link>
+                    </li>
+                  </ul>
+                </React.Fragment>
               )}
             </li>
             <li>
